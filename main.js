@@ -15,6 +15,9 @@ import { createApi } from './lib/api.js';
 import { createConnection } from './lib/connection.js';
 import * as Rent from './lib/rent.js';
 import { runSholatSweep } from './lib/sholat-runner.js';
+import { runCuacaAlertSweep, runCuacaSweep } from './lib/cuaca-runner.js';
+import { runGempaSweep } from './lib/gempa-runner.js';
+import { runKursSweep } from './lib/kurs-runner.js';
 import { backupProblem, sendDatabaseBackup } from './lib/backup.js';
 import { startHealthServer, writeStatus } from './lib/health.js';
 import { getOwnerMemory } from './lib/owner-ai.js';
@@ -200,6 +203,90 @@ if (config.sholat?.enabled !== false) {
       sholatSweepRunning = false;
     }
   }, config.sholat.sweepIntervalMs).unref?.();
+}
+
+// ── Sweep langganan cuaca harian: kirim DM pada jam pilihan user ────────
+// Orkestrasinya di lib/cuaca-runner.js. Prakiraan di-cache 5 menit oleh
+// lib/cuaca.js, jadi sweep per menit tidak menembak API terus-menerus.
+if (config.cuaca?.enabled !== false) {
+  let cuacaSweepRunning = false;
+
+  setInterval(async () => {
+    const socket = globalThis.conn;
+    if (!socket || cuacaSweepRunning) return;
+
+    cuacaSweepRunning = true;
+    try {
+      await runCuacaSweep(db, config, socket, { logger });
+    } catch (err) {
+      logger.error(`[cuaca] sweep: ${err.message}`);
+    } finally {
+      cuacaSweepRunning = false;
+    }
+  }, config.cuaca?.sweepIntervalMs ?? 60000).unref?.();
+
+  // Peringatan perubahan cuaca (hujan/badai/suhu turun) — tick terpisah dan
+  // lebih jarang: peringatan tidak butuh presisi semenit, dan tiap tick
+  // memanggil API per kota (di-cache 5 menit di lib/cuaca.js).
+  let cuacaAlertRunning = false;
+
+  setInterval(async () => {
+    const socket = globalThis.conn;
+    if (!socket || cuacaAlertRunning) return;
+
+    cuacaAlertRunning = true;
+    try {
+      await runCuacaAlertSweep(db, config, socket, { logger });
+    } catch (err) {
+      logger.error(`[cuaca] sweep peringatan: ${err.message}`);
+    } finally {
+      cuacaAlertRunning = false;
+    }
+  }, config.cuaca?.alertIntervalMs ?? 10 * 60 * 1000).unref?.();
+}
+
+// ── Sweep peringatan gempa: cocokkan feed BMKG dengan pelanggan ──────────
+// Tiap 3 menit: gempa tidak bisa diprakirakan, jadi yang dikejar adalah
+// keterlambatan sekecil mungkin. Sumbernya di-cache 60 detik oleh
+// lib/gempa-source.js, sehingga dua feed tidak diambil berkali-kali dalam
+// satu menit walau tick-nya rapat.
+if (config.gempa?.enabled !== false) {
+  let gempaSweepRunning = false;
+
+  setInterval(async () => {
+    const socket = globalThis.conn;
+    if (!socket || gempaSweepRunning) return;
+
+    gempaSweepRunning = true;
+    try {
+      await runGempaSweep(db, config, socket, { logger });
+    } catch (err) {
+      logger.error(`[gempa] sweep: ${err.message}`);
+    } finally {
+      gempaSweepRunning = false;
+    }
+  }, config.gempa?.sweepIntervalMs ?? 3 * 60 * 1000).unref?.();
+}
+
+// ── Sweep kurs harian: kirim tabel kurs pada jam pilihan user ────────────
+// Kurs ECB terbit sekali sehari dan lib/kurs-source.js menyimpannya 30 menit,
+// jadi tick per menit nyaris tidak menyentuh jaringan.
+if (config.kurs?.enabled !== false) {
+  let kursSweepRunning = false;
+
+  setInterval(async () => {
+    const socket = globalThis.conn;
+    if (!socket || kursSweepRunning) return;
+
+    kursSweepRunning = true;
+    try {
+      await runKursSweep(db, config, socket, { logger });
+    } catch (err) {
+      logger.error(`[kurs] sweep: ${err.message}`);
+    } finally {
+      kursSweepRunning = false;
+    }
+  }, config.kurs?.sweepIntervalMs ?? 60000).unref?.();
 }
 
 // ── Backup database ke Telegram tiap beberapa jam ───────────────────────

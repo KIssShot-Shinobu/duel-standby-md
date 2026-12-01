@@ -7,8 +7,11 @@ import {
   sanitizeReminder,
   sholatAiReady,
   pickStyle,
+  pickEndearment,
   STYLES,
   DEFAULT_STYLES,
+  ENDEARMENTS,
+  DEFAULT_ENDEARMENTS,
 } from '../lib/sholat-ai.js';
 
 const INFO = {
@@ -57,6 +60,7 @@ test('generateReminder mengirim prompt pasangan tanpa kutipan agama', async () =
   assert.equal(body.model, 'model-uji');
   assert.equal(body.temperature, 0.9);
   assert.match(body.messages[0].content, /pasangan/);
+  assert.match(body.messages[0].content, /Panggilan sayang/);
   assert.match(body.messages[0].content, /Jangan mengutip ayat/);
   assert.match(body.messages[1].content, /Maghrib/);
   assert.match(body.messages[1].content, /17:49 WIB/);
@@ -210,4 +214,127 @@ test('SHOLAT_AI_STYLES membatasi pilihan gaya', async () => {
 
   await generateReminder(configUji({ aiStyles: ['calm'] }), INFO, { fetchImpl, random: () => 0.9 });
   assert.match(sistem, /Gaya bicara: Gaya calm/);
+});
+
+// ── Variasi panggilan sayang ───────────────────────────────────────────────
+
+test('pickEndearment memilih acak dan menghindari panggilan yang barusan dipakai', () => {
+  assert.equal(pickEndearment(['sayang', 'cinta'], { random: () => 0 }), 'sayang');
+  assert.equal(pickEndearment(['sayang', 'cinta'], { random: () => 0, avoid: 'sayang' }), 'cinta');
+  assert.ok(DEFAULT_ENDEARMENTS.includes(pickEndearment(['panggilan-aneh'], { random: () => 0 })));
+  assert.ok(DEFAULT_ENDEARMENTS.includes(pickEndearment()));
+});
+
+test('generateReminder memutar panggilan sayang acak dan tidak mengulang panggilan sebelumnya', async () => {
+  resetReminderCache();
+  const sistem = [];
+  const fetchImpl = async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    sistem.push(body.messages[0].content);
+    const jam = (body.messages[1].content.match(/pukul (\d{2}:\d{2})/) || [])[1];
+    return balas(`Jam ${jam}, sayang.`);
+  };
+
+  await generateReminder(configUji(), INFO, { fetchImpl, random: () => 0 });
+  await generateReminder(configUji(), { ...INFO, prayer: 'isya', time: '18:58' }, { fetchImpl, random: () => 0 });
+
+  assert.equal(sistem.length, 2);
+  // Panggilan sayang harus ada di prompt sistem
+  assert.ok(sistem.some((s) => /Panggilan sayang/.test(s)));
+  assert.notEqual(sistem[0], sistem[1], 'panggilan sayang harus berganti');
+});
+
+test('SHOLAT_AI_ENDEARMENT memaksa satu panggilan sayang; nama tak dikenal diabaikan', async () => {
+  resetReminderCache();
+  let sistem = '';
+  const fetchImpl = async (_url, opts) => {
+    sistem = JSON.parse(opts.body).messages[0].content;
+    return balas('Jam 17:49, sayang.');
+  };
+
+  await generateReminder(configUji({ aiEndearment: 'cintaku' }), INFO, { fetchImpl, random: () => 0 });
+  assert.match(sistem, /"cintaku"/);
+
+  resetReminderCache();
+  await generateReminder(configUji({ aiEndearment: 'panggilan-tidak-ada' }), INFO, { fetchImpl, random: () => 0 });
+  assert.ok(/sayang|sayangku|cinta/.test(sistem), 'panggilan tak dikenal harus fallback ke default');
+});
+
+test('SHOLAT_AI_ENDEARMENTS membatasi pilihan panggilan sayang', async () => {
+  resetReminderCache();
+  let sistem = '';
+  const fetchImpl = async (_url, opts) => {
+    sistem = JSON.parse(opts.body).messages[0].content;
+    return balas('Jam 17:49, sayang.');
+  };
+
+  await generateReminder(configUji({ aiEndearments: ['darling'] }), INFO, { fetchImpl, random: () => 0.9 });
+  assert.match(sistem, /"darling"/);
+});
+
+// ── Mode pengingat (sayang / dere / campur / acak) ────────────────────────
+
+test('mode sayang: hanya panggilan sayang, tidak ada gaya dere', async () => {
+  resetReminderCache();
+  let sistem = '';
+  const fetchImpl = async (_url, opts) => {
+    sistem = JSON.parse(opts.body).messages[0].content;
+    return balas('Jam 17:49, sayangku.');
+  };
+
+  await generateReminder(configUji({ aiMode: 'sayang' }), INFO, { fetchImpl, random: () => 0 });
+  assert.match(sistem, /Panggilan sayang/);
+  assert.ok(!/Gaya bicara/.test(sistem), 'mode sayang tidak boleh ada gaya dere');
+});
+
+test('mode dere: hanya gaya dere, tidak ada panggilan sayang', async () => {
+  resetReminderCache();
+  let sistem = '';
+  const fetchImpl = async (_url, opts) => {
+    sistem = JSON.parse(opts.body).messages[0].content;
+    return balas('Jam 17:49, sayang.');
+  };
+
+  await generateReminder(configUji({ aiMode: 'dere' }), INFO, { fetchImpl, random: () => 0 });
+  assert.match(sistem, /Gaya bicara/);
+  assert.ok(!/Panggilan sayang/.test(sistem), 'mode dere tidak boleh ada panggilan sayang');
+});
+
+test('mode campur: gaya dan panggilan sayang keduanya ada', async () => {
+  resetReminderCache();
+  let sistem = '';
+  const fetchImpl = async (_url, opts) => {
+    sistem = JSON.parse(opts.body).messages[0].content;
+    return balas('Jam 17:49, sayang.');
+  };
+
+  await generateReminder(configUji({ aiMode: 'campur' }), INFO, { fetchImpl, random: () => 0 });
+  assert.match(sistem, /Gaya bicara/);
+  assert.match(sistem, /Panggilan sayang/);
+});
+
+test('mode tak dikenal fallback ke campur', async () => {
+  resetReminderCache();
+  let sistem = '';
+  const fetchImpl = async (_url, opts) => {
+    sistem = JSON.parse(opts.body).messages[0].content;
+    return balas('Jam 17:49, sayang.');
+  };
+
+  await generateReminder(configUji({ aiMode: 'mode-aneh' }), INFO, { fetchImpl, random: () => 0 });
+  assert.match(sistem, /Gaya bicara/);
+  assert.match(sistem, /Panggilan sayang/);
+});
+
+test('SHOLAT_AI_MODE dari config dipakai', async () => {
+  resetReminderCache();
+  let sistem = '';
+  const fetchImpl = async (_url, opts) => {
+    sistem = JSON.parse(opts.body).messages[0].content;
+    return balas('Jam 17:49, sayang.');
+  };
+
+  await generateReminder(configUji({ aiMode: 'sayang' }), INFO, { fetchImpl, random: () => 0 });
+  assert.match(sistem, /Panggilan sayang/);
+  assert.ok(!/Gaya bicara/.test(sistem));
 });

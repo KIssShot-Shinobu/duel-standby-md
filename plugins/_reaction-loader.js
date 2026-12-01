@@ -28,6 +28,7 @@ const SLOW = new Set([
   'reaction-gif.js',
   'sfw-image.js',
   'sticker-smeme.js',
+  'tools-readviewonce.js',
   'tools-sticker.js',
   'tools-toimg.js',
   'tools-tomp3.js',
@@ -43,7 +44,14 @@ handler.before = async (m, ctx) => {
   if (!entry) return true;
   if (!SLOW.has(entry.name)) return true;
   if (m.isGroup === false && m.fromMe) return true;
-  try { await m.react?.('⏳'); } catch {}
+  try {
+    await m.react?.('⏳');
+    m.__loadingReact = true;
+    // Jaring pengaman: kalau command berhenti sebelum dieksekusi (mis. limit
+    // habis), reaction tetap dibersihkan sendiri.
+    m.__loadingTimer = setTimeout(() => m.react?.('').catch(() => {}), 10000);
+    m.__loadingTimer.unref?.();
+  } catch {}
   return true;
 };
 

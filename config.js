@@ -12,7 +12,7 @@ import { env, envNumber, envList } from './lib/env.js';
 import { parseArgv, flagEnabled } from './lib/argv.js';
 import { DEFAULT_BLOCKED_TAGS } from './lib/image-source.js';
 import { SHINOBU_PERSONA } from './lib/shinobu-persona.js';
-import { DEFAULT_STYLES } from './lib/sholat-ai.js';
+import { DEFAULT_STYLES, DEFAULT_ENDEARMENTS, DEFAULT_AI_MODE } from './lib/sholat-ai.js';
 
 const ROOT = path.resolve(import.meta.dirname);
 const { flags, positionals } = parseArgv();
@@ -300,6 +300,12 @@ export const config = {
     aiStyles: envList('SHOLAT_AI_STYLES', DEFAULT_STYLES),
     /** paksa satu gaya (kosong = acak) */
     aiStyle: env('SHOLAT_AI_STYLE', ''),
+    /** paksa satu panggilan sayang (kosong = acak) */
+    aiEndearment: env('SHOLAT_AI_ENDEARMENT', ''),
+    /** mode pengingat: sayang | dere | campur | acak */
+    aiMode: env('SHOLAT_AI_MODE', DEFAULT_AI_MODE),
+    /** daftar panggilan sayang yang diputar acak (pisah koma) */
+    aiEndearments: envList('SHOLAT_AI_ENDEARMENTS', DEFAULT_ENDEARMENTS),
   },
 
   /** Hadiah tiap pesan chat (XP & saldo acak) */
