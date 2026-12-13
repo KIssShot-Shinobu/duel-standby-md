@@ -60,7 +60,10 @@ export const config = {
   /** Flag runtime dari CLI */
   flags: {
     qr: flagEnabled(flags, 'qr', false),
-    pair: flags.pair !== undefined && flags.pair !== true ? String(flags.pair).replace(/[^\d]/g, '') : env('PAIRING_NUMBER', ''),
+    // Login utama = QR. Pairing code hanya kalau diminta eksplisit lewat
+    // `--pair 628xxx` — env PAIRING_NUMBER tetap dibaca sebagai nomor bawaan
+    // untuk perintah itu, bukan sebagai pemicu pairing otomatis.
+    pair: flags.pair !== undefined && flags.pair !== true ? String(flags.pair).replace(/[^\d]/g, '') : '',
     self: flagEnabled(flags, 'self', false),
     pcOnly: flagEnabled(flags, 'pconly', false),
     gcOnly: flagEnabled(flags, 'gconly', false),
