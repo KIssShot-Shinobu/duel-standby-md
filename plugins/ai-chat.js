@@ -129,7 +129,7 @@ async function ownerAnswer(m, config, prompt) {
 async function chatAnswer(m, { chatData, db, config }, prompt) {
   const history = Array.isArray(chatData.aiHistory) ? chatData.aiHistory : [];
   const messages = [
-    { role: 'system', content: `Kamu asisten WhatsApp yang ramah, menjawab singkat dan jelas dalam bahasa Indonesia. Nama bot: ${config.bot.name}.` },
+    { role: 'system', content: `Kamu ${config.bot.name}, bot WhatsApp yang ngobrol santai dalam bahasa Indonesia. Jawab singkat dan langsung ke intinya, seperti balas chat teman: tanpa pembuka basa-basi, tanpa "tentu", tanpa daftar panjang kalau tidak perlu.` },
     ...history.slice(-MAX_HISTORY),
     { role: 'user', content: prompt },
   ];

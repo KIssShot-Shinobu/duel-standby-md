@@ -69,16 +69,12 @@ test('.menu ringkas: sapaan + info bot + daftar kategori', async () => {
   assert.ok(out.length < 1200, `menu terlalu panjang: ${out.length} karakter`);
 
   // sapaan menyebut pengirim (mention), bukan nama mati
-  assert.match(out, /^Hallo @\d+! 👋/);
-  assert.match(out, /siap membantu Anda 24\/7/);
+  assert.match(out, /^Halo @\d+! 👋/);
 
   // blok info bot
-  assert.match(out, /I N F O  B O T/);
-  assert.match(out, /Mode : Publik/);
-  assert.match(out, /Nama : .+/);
-  assert.match(out, /Versi : /);
-  assert.match(out, /Limits : \d+/);
-  assert.match(out, /Uptime : \d{2}:\d{2}:\d{2}/);
+  assert.match(out, /\*Duel Standby\* v1\.3\.0/);
+  assert.match(out, /Mode Publik · limit \d+/);
+  assert.match(out, /uptime \d{2}:\d{2}:\d{2}/);
 
   // daftar menu = kategori, bukan seluruh command
   assert.match(out, /DAFTAR MENU/);
@@ -88,7 +84,7 @@ test('.menu ringkas: sapaan + info bot + daftar kategori', async () => {
   // nsfw disembunyikan default dari menu utama
   assert.doesNotMatch(out, /\.menu nsfw/);
   assert.match(out, /Contoh: \.menu /);
-  assert.match(out, /Powered By /);
+  assert.doesNotMatch(out, /Powered By /);
 
   // command individual tidak membanjiri menu utama (pindah ke `.menu all`)
   assert.doesNotMatch(out, /\.smeme/);

@@ -67,7 +67,7 @@ test('requestRent: renewal pada sewa aktif tidak mengunci grup', () => {
   assert.deepEqual(rental.reminders, { '3': '2026-10-01' }, 'reminder periode berjalan tidak boleh direset');
 });
 
-test('requestRent: sewa kadaluarsa tetap jadi pending', () => {
+test('requestRent: sewa kedaluwarsa tetap jadi pending', () => {
   const db = fakeDb({
     rentals: {
       '120363000000000002@g.us': {

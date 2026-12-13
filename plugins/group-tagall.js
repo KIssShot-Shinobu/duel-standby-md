@@ -8,7 +8,7 @@ const handler = async (m, { conn, text, participants, config }) => {
   const mention = participants.map((item) => item.id || item.jid).filter(Boolean);
   if (!mention.length) return m.reply('Gagal membaca daftar anggota.');
 
-  const pesan = text || 'Mohon perhatiannya semua 🙏';
+  const pesan = text || 'Halo semua, tolong perhatian sebentar ya 🙏';
   const body = [
     `*「 TAG ALL 」*`,
     `👥 ${mention.length} anggota`,
