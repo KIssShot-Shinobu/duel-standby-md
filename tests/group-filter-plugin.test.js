@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import plugin from '../plugins/group-filter.js';
-import guard, { resetNotices } from '../plugins/_media-guard.js';
+import guard, { detectMoanViolation, resetNotices } from '../plugins/_media-guard.js';
 import { FILTERS, DEFAULT_FILTERS, readFilters } from '../lib/group-filter.js';
 
 // ── Perkakas uji ──────────────────────────────────────────────────────────
@@ -115,7 +115,7 @@ test('.filter tanpa argumen membaca nilai dari chatData', async () => {
 test('.filter <jenis> tanpa on/off hanya melaporkan status filter itu', async () => {
   const { replies, chatData } = await callFilter(['foto'], { chatData: { filters: { image: true } } });
   assert.equal(replies.length, 1);
-  assert.ok(replies[0].includes('DIBLOKIR'));
+  assert.ok(replies[0].includes('diblokir'));
   assert.equal(chatData.filters.image, true, 'tidak boleh mengubah state');
 });
 
@@ -125,7 +125,7 @@ test('.filter audio on menyalakan filter dan menyimpan', async () => {
   const { replies, chatData, db } = await callFilter(['audio', 'on']);
   assert.equal(chatData.filters.audio, true);
   assert.equal(db.touches, 1, 'perubahan harus ditulis ke basis data');
-  assert.ok(replies[0].includes('Filter *Audio* diaktifkan'));
+  assert.ok(replies[0].includes('Filter *Audio* aktif'));
 });
 
 test('.filter audio off mematikan filter', async () => {
@@ -166,7 +166,7 @@ test('.filter image on dan .filter foto on menulis kunci yang sama', async () =>
   assert.equal(b.chatData.filters.image, true);
 });
 
-test('.filter semua on menyalakan keenam filter', async () => {
+test('.filter semua on menyalakan semua filter', async () => {
   const { chatData, replies } = await callFilter(['semua', 'on']);
   assert.deepEqual(chatData.filters, {
     audio: true,
@@ -175,8 +175,9 @@ test('.filter semua on menyalakan keenam filter', async () => {
     document: true,
     sticker: true,
     toxic: true,
+    moam: true,
   });
-  assert.ok(replies[0].includes('Semua filter diaktifkan'));
+  assert.ok(replies[0].includes('Semua filter aktif'));
 });
 
 test('.filter semua off mengembalikan semuanya ke default', async () => {
@@ -422,4 +423,119 @@ test('penegak hanya mengekspor hook before, bukan command', () => {
   assert.equal(typeof guard.before, 'function');
   assert.equal(guard.command, undefined, 'event plugin tidak boleh punya command');
   assert.equal(guard.help, undefined);
+});
+
+// ── Anti-moam ──────────────────────────────────────────────────────────────
+
+const MOAM_AUDIO = { url: 'https://example.invalid/audio.ogg', mimetype: 'audio/ogg; codecs=opus' };
+
+const makeStickerMessage = () => {
+  const { m, calls } = makeMessage({ mtype: 'stickerMessage' });
+  m.msg = { audioMessage: { ...MOAM_AUDIO } };
+  return { m, calls };
+};
+
+test('.filter moam on dan alias desah menyentuh kunci yang sama', async () => {
+  const a = await callFilter(['moam', 'on']);
+  const b = await callFilter(['desah', 'on']);
+  assert.equal(a.chatData.filters.moam, true);
+  assert.equal(b.chatData.filters.moam, true);
+  assert.ok(a.replies[0].includes('Anti-Moam'));
+});
+
+test('.filter moam tanpa on/off menampilkan status', async () => {
+  const { replies } = await callFilter(['moam'], { chatData: { filters: { moam: true } } });
+  assert.ok(replies[0].includes('diblokir'));
+  assert.ok(replies[0].includes('Anti-Moam'));
+});
+
+test('status .filter mencantumkan Anti-Moam', async () => {
+  const { replies } = await callFilter([]);
+  assert.ok(replies[0].includes('Anti-Moam'));
+});
+
+test('deteksi moam dilewati saat filter mati', async () => {
+  const result = await detectMoanViolation(makeStickerMessage().m, {});
+  assert.equal(result, null);
+});
+
+test('deteksi moam dilewati untuk stiker tanpa audio', async () => {
+  const { m } = makeMessage({ mtype: 'stickerMessage' });
+  m.msg = { height: 512 };
+  const result = await detectMoanViolation(m, { filters: { moam: true } });
+  assert.equal(result, null);
+});
+
+test('deteksi moam mengembalikan pelanggaran saat audio cocok', async () => {
+  const result = await detectMoanViolation(
+    makeStickerMessage().m,
+    { filters: { moam: true } },
+    { download: async () => Buffer.alloc(1000), detect: async () => ({ isMoan: true, confidence: 0.91 }) },
+  );
+  assert.deepEqual(result, { kind: 'moam', confidence: 0.91 });
+});
+
+test('deteksi moam mengabaikan audio yang tidak cocok', async () => {
+  const result = await detectMoanViolation(
+    makeStickerMessage().m,
+    { filters: { moam: true } },
+    { download: async () => Buffer.alloc(1000), detect: async () => ({ isMoan: false, confidence: 0.2 }) },
+  );
+  assert.equal(result, null);
+});
+
+test('deteksi moam aman saat unduh gagal', async () => {
+  const result = await detectMoanViolation(
+    makeStickerMessage().m,
+    { filters: { moam: true } },
+    { download: async () => { throw new Error('media tidak tersedia'); } },
+  );
+  assert.equal(result, null);
+});
+
+test('penegak menghapus dan memberi tahu saat stiker moam terdeteksi', async () => {
+  const { m, calls } = makeStickerMessage();
+  const ctx = {
+    chatData: { filters: { moam: true } },
+    isBotAdmin: true,
+    config: { bot: { prefix: ['.'] } },
+    download: async () => Buffer.alloc(1000),
+    detect: async () => ({ isMoan: true, confidence: 0.91 }),
+  };
+  const result = await guard.before(m, ctx);
+  assert.equal(result, false);
+  assert.equal(calls.deleted, 1);
+  assert.ok(calls.replies[0].includes('ANTI-MOAM DIBLOKIR'));
+  assert.ok(calls.replies[0].includes('tidak pantas buat grup ini'));
+});
+
+test('penegak anti-moam tetap memeriksa stiker dari admin dan owner', async () => {
+  const { m, calls } = makeStickerMessage();
+  const ctx = {
+    chatData: { filters: { moam: true } },
+    isAdmin: true,
+    isOwner: true,
+    isBotAdmin: true,
+    config: {},
+    download: async () => Buffer.alloc(1000),
+    detect: async () => ({ isMoan: true, confidence: 0.91 }),
+  };
+  const result = await guard.before(m, ctx);
+  assert.equal(result, false);
+  assert.equal(calls.deleted, 1);
+});
+
+test('penegak tetap memblokir moam walau bukan admin, tanpa menghapus', async () => {
+  const { m, calls } = makeStickerMessage();
+  const ctx = {
+    chatData: { filters: { moam: true } },
+    isBotAdmin: false,
+    config: {},
+    download: async () => Buffer.alloc(1000),
+    detect: async () => ({ isMoan: true, confidence: 0.91 }),
+  };
+  const result = await guard.before(m, ctx);
+  assert.equal(result, false);
+  assert.equal(calls.deleted, 0);
+  assert.ok(calls.replies[0].includes('Jadikan bot admin'));
 });

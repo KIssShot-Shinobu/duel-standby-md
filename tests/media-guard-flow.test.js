@@ -199,7 +199,7 @@ test('.filter stiker on dari admin tersimpan di record chat', async () => {
   await run(conn, db, plugins, text(ADMIN, '.filter stiker on'));
 
   assert.equal(db.chat(CHAT).filters.sticker, true);
-  assert.ok(texts(sent).some((body) => body.includes('Filter *Stiker* diaktifkan')));
+  assert.ok(texts(sent).some((body) => body.includes('Filter *Stiker* aktif')));
 });
 
 test('member biasa tidak bisa mengubah filter grup', async () => {

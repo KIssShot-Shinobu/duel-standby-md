@@ -5,7 +5,8 @@
  * pesan yang melanggar tidak pernah sempat diproses sebagai perintah.
  *
  * Perilaku:
- *   - hanya di grup, hanya dari member (admin & owner dikecualikan);
+ *   - hanya di grup; admin & owner dikecualikan untuk filter media, tetapi
+ *     tidak untuk anti-moam;
  *   - pesan dihapus kalau bot admin; kalau tidak, minimal tidak diproses;
  *   - pemberitahuan dibatasi sekali per pengirim per jenis per menit, supaya
  *     grup ramai tidak dibanjiri balasan bot.
@@ -14,7 +15,9 @@
  * satu stiker salah kirim bukan alasan mengeluarkan orang, dan eskalasi
  * otomatis pada konten mudah salah sasaran.
  */
-import { FILTERS, detectViolation } from '../lib/group-filter.js';
+import { FILTERS, detectViolation, isEnabled } from '../lib/group-filter.js';
+import { stickerAudioMessage, downloadStickerAudio } from '../lib/sticker-audio.js';
+import { detectMoan } from '../lib/anti-moam.js';
 
 /** Jeda pemberitahuan per (chat, pengirim, jenis). */
 const NOTICE_COOLDOWN_MS = 60 * 1000;
@@ -42,29 +45,56 @@ function buildNotice(hit, { deleted, isBotAdmin, prefix = '.' }) {
   const lines = [`🚫 *${meta.label.toUpperCase()} DIBLOKIR*`, ''];
 
   if (hit.kind === 'toxic') {
-    lines.push('Pesan berisi kata kasar dihapus di grup ini.');
+    lines.push('Pesan berisi kata kasar tidak diizinkan di grup ini.');
+  } else if (hit.kind === 'moam') {
+    lines.push('Stiker bersuara ini kedengaran tidak pantas buat grup ini.');
   } else {
-    lines.push(`Grup ini tidak menerima pesan ${meta.label.toLowerCase()}.`);
+    lines.push(`Grup ini tidak menerima ${meta.label.toLowerCase()}.`);
   }
 
   if (deleted) {
     lines.push('Pesanmu sudah dihapus.');
   } else if (!isBotAdmin) {
-    lines.push('ℹ️ Jadikan bot admin agar pesannya bisa dihapus otomatis.');
+    lines.push('ℹ️ Jadikan bot admin biar pesan begitu bisa dihapus otomatis.');
   }
 
-  lines.push('', `Admin grup bisa mengubahnya: \`${prefix}filter\``);
+  lines.push('', `Admin grup bisa mengubah filter ini: \`${prefix}filter\``);
   return lines.join('\n');
+}
+
+/**
+ * Filter anti-moam: hanya stiker bersuara yang diperiksa, dan hanya saat
+ * filter menyala. Deteksi butuh ffmpeg (+ fpcalc kalau ada), jadi jalankan
+ * setelah pengecekan mtype murah. Kegagalan unduh/analisis tidak boleh
+ * menghentikan pesan: lebih baik satu stiker lolos daripada bot ikut error.
+ */
+export async function detectMoanViolation(m, chatData, deps = {}) {
+  if (!isEnabled(chatData, 'moam') || m?.mtype !== 'stickerMessage') return null;
+  const audioMessage = stickerAudioMessage(m.msg);
+  if (!audioMessage) return null;
+
+  try {
+    const download = deps.download || downloadStickerAudio;
+    const detect = deps.detect || detectMoan;
+    const buffer = await download(audioMessage);
+    const result = await detect(buffer);
+    if (!result?.isMoan) return null;
+    return { kind: 'moam', confidence: result.confidence };
+  } catch {
+    return null;
+  }
 }
 
 const handler = {};
 
-handler.before = async (m, { isBotAdmin, isAdmin, isOwner, chatData, config }) => {
+handler.before = async (m, ctx) => {
+  const { isBotAdmin, isAdmin, isOwner, chatData, config } = ctx;
   if (!m?.isGroup || m.fromMe) return true;
-  // Admin dan owner perlu bisa mengirim media untuk mengurus grup.
-  if (isAdmin || isOwner) return true;
-
-  const hit = detectViolation(m, chatData);
+  // Filter media lama mengecualikan admin/owner supaya mereka bisa mengurus
+  // grup. Anti-moam tidak: stiker jorok tetap jorok walau yang kirim owner.
+  const hit =
+    (isAdmin || isOwner ? null : detectViolation(m, chatData)) ||
+    (await detectMoanViolation(m, chatData, ctx));
   if (!hit) return true;
 
   let deleted = false;

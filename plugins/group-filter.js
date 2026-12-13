@@ -8,6 +8,7 @@
  *   .filter dokumen on       -> blokir dokumen / file
  *   .filter stiker on        -> blokir stiker
  *   .filter toxic on|off     -> hapus pesan berisi kata kasar
+ *   .filter moam on|off      -> hapus stiker bersuara yang terdeteksi desah
  *   .filter semua on|off     -> nyalakan/matikan semuanya sekaligus
  *
  * Penegaknya `plugins/_media-guard.js`. Filter hanya berlaku di grup dan
@@ -17,9 +18,9 @@ import { userError } from '../lib/errors.js';
 import {
   FILTERS,
   buildStatusText,
+  filterLine,
   kindList,
   normalizeKind,
-  readFilters,
   setAllFilters,
   setFilter,
 } from '../lib/group-filter.js';
@@ -40,7 +41,7 @@ const handler = async (m, { args, chatData, db, config }) => {
   const target = String(args[0] || '').trim().toLowerCase();
   const choice = parseChoice(args[1]);
 
-  const statusText = () => buildStatusText(chatData);
+  const statusText = () => buildStatusText(chatData, p);
   const usage = [
     '🛡️ *FILTER MEDIA & KATA*',
     '',
@@ -53,12 +54,14 @@ const handler = async (m, { args, chatData, db, config }) => {
   // Tanpa argumen: tampilkan status.
   if (!target) return m.reply(statusText());
 
-  // `semua on|off` menyentuh keenam filter sekaligus.
+  // `semua on|off` menyentuh semua filter sekaligus.
   if (target === 'semua' || target === 'all') {
     if (choice === null) return m.reply(`Contoh: *${p}filter semua on*`);
     setAllFilters(chatData, choice);
     db.touch();
-    return m.reply(`${choice ? '⛔' : '✅'} Semua filter ${choice ? 'diaktifkan' : 'dimatikan'} di grup ini.\n\n${statusText()}`);
+    return m.reply(
+      `${choice ? '⛔' : '✅'} Semua filter ${choice ? 'aktif — media & kata yang kena filter bakal dihapus' : 'mati — semua pesan lolos lagi'}.\n\n${statusText()}`,
+    );
   }
 
   const kind = normalizeKind(target);
@@ -68,12 +71,7 @@ const handler = async (m, { args, chatData, db, config }) => {
 
   // Hanya nama filter tanpa on/off: tanya status satu filter saja.
   if (!String(args[1] ?? '').trim()) {
-    const filters = readFilters(chatData);
-    const meta = FILTERS[kind];
-    return m.reply(
-      `${filters[kind] ? '⛔' : '✅'} *${meta.label}* saat ini *${filters[kind] ? 'DIBLOKIR' : 'DIIZINKAN'}* di grup ini.\n\n` +
-        `Ubah: *${p}filter ${kind} on|off*`,
-    );
+    return m.reply(`${filterLine(chatData, kind)}\n\nUbah: *${p}filter ${kind} on|off*`);
   }
 
   // Ada argumen kedua tapi bukan on/off — salah ketik harus dikatakan, bukan
@@ -86,7 +84,7 @@ const handler = async (m, { args, chatData, db, config }) => {
   db.touch();
 
   return m.reply(
-    `${choice ? '⛔' : '✅'} Filter *${FILTERS[kind].label}* ${choice ? 'diaktifkan' : 'dimatikan'} di grup ini.\n\n${statusText()}`,
+    `${choice ? '⛔' : '✅'} Filter *${FILTERS[kind].label}* ${choice ? 'aktif, pesan yang kena bakal dihapus' : 'mati, pesan lolos lagi'}.\n\n${statusText()}`,
   );
 };
 
