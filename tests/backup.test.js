@@ -18,7 +18,7 @@ function siapkan({ ownerAi = false } = {}) {
     database: { file },
     ai: { ownerFile },
     bot: { timezone: 'Asia/Jakarta' },
-    backup: { enabled: true, intervalHours: 6, telegramToken: '123:abc', telegramChatId: '42' },
+    backup: { enabled: true, intervalHours: 6, telegramToken: '123:abc', telegramChatId: '42', encryptionKey: Buffer.alloc(32, 7).toString('base64') },
   };
   return { dir, file, config };
 }
@@ -29,6 +29,7 @@ test('backupProblem menjelaskan env yang belum diisi', () => {
 
   assert.match(backupProblem({ ...config, backup: { ...config.backup, telegramToken: '' } }), /TELEGRAM_BOT_TOKEN/);
   assert.match(backupProblem({ ...config, backup: { ...config.backup, telegramChatId: '' } }), /TELEGRAM_CHAT_ID/);
+  assert.match(backupProblem({ ...config, backup: { ...config.backup, encryptionKey: '' } }), /BACKUP_ENCRYPTION_KEY/);
 });
 
 test('backupFiles hanya mengambil file yang benar-benar ada', () => {
@@ -70,11 +71,11 @@ test('sendDatabaseBackup mengirim file ke Telegram dan menyimpan database dulu',
   const body = panggilan[0].opts.body;
   assert.ok(body instanceof FormData);
   assert.equal(body.get('chat_id'), '42');
-  assert.equal(body.get('document').name, 'database.json');
+  assert.equal(body.get('document').name, 'database.json.enc');
   assert.match(body.get('caption'), /Backup/);
 
   assert.equal(hasil.sent, 1);
-  assert.equal(hasil.bytes, 23);
+  assert.ok(hasil.bytes > 23);
 });
 
 test('sendDatabaseBackup meneruskan penolakan Telegram sebagai error jelas', async () => {
@@ -89,3 +90,4 @@ test('sendDatabaseBackup menolak jalan tanpa token', async () => {
   const kosong = { ...config, backup: { ...config.backup, telegramToken: '' } };
   await assert.rejects(() => sendDatabaseBackup(null, kosong, { fetchImpl: async () => assert.fail('tidak boleh memanggil jaringan') }), /TELEGRAM_BOT_TOKEN/);
 });
+
