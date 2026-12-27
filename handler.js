@@ -16,6 +16,7 @@ import { categoryState, commandState, isAdultCategory } from './lib/menu-config.
 import { resolveLimit } from './lib/limit-config.js';
 import print from './lib/print.js';
 import * as Rent from './lib/rent.js';
+import { evaluateChatGates, evaluateModeGates, evaluatePluginGates } from './lib/gates.js';
 
 /** Pisahkan prefix, nama command dan argumen dari teks pesan. */
 export function parseCommand(text = '', prefixes = ['.']) {
@@ -281,12 +282,16 @@ export async function handleMessage(conn, raw, deps) {
     return { handled: false, reason: 'no-plugin', reward };
   }
 
-  // 4) Gating
-  if (config.bot.mode === 'self' && !isOwner && !isMods) return { handled: false, reason: 'self-mode', reward };
-  if (config.flags.pcOnly && isGroup) return { handled: false, reason: 'pconly', reward };
-  // `--gconly` mematikan DM untuk semua orang — moderator tetap dilayani supaya
-  // dia bisa memakai bot lewat DM di mana pun (keputusan owner).
-  if (config.flags.gcOnly && !isGroup && !isMods) return { handled: false, reason: 'gconly', reward };
+  // 4) Gating: keputusan murni di lib/gates.js, handler mengorkestrasi sisanya.
+  const modeGate = evaluateModeGates({
+    mode: config.bot.mode,
+    pcOnly: config.flags.pcOnly,
+    gcOnly: config.flags.gcOnly,
+    isGroup,
+    isOwner,
+    isMods,
+  });
+  if (!modeGate.allowed) return { handled: false, reason: modeGate.reason, reward };
 
   // Menu config: command/kategori yang dimatikan owner tidak boleh dijalankan.
   const commandOn = commandState(db, entry.name).enabled;
@@ -305,12 +310,17 @@ export async function handleMessage(conn, raw, deps) {
     }
   }
 
-  if (ctx.user.banned) {
-    await m.reply(config.messages.banned).catch(() => {});
-    return { handled: false, reason: 'banned', reward };
+  const chatGate = evaluateChatGates({
+    banned: ctx.user.banned,
+    mute: chat.mute,
+    expired: chat.expired,
+    isOwner,
+    isAdmin,
+  });
+  if (!chatGate.allowed) {
+    if (chatGate.messageKey) await m.reply(config.messages[chatGate.messageKey]).catch(() => {});
+    return { handled: false, reason: chatGate.reason, reward };
   }
-  if (chat.mute && !isOwner && !isAdmin) return { handled: false, reason: 'muted', reward };
-  if (chat.expired && Date.now() > chat.expired && !isOwner) return { handled: false, reason: 'expired-chat', reward };
 
   // Gating sewa: grup tanpa sewa aktif terkunci (kecuali plugin free / main /
   // grup owner). Lihat lib/rent.js untuk daftar plugin yang dikecualikan.
@@ -320,39 +330,22 @@ export async function handleMessage(conn, raw, deps) {
   }
 
   const plugin = entry.plugin;
-  if (plugin.owner && !isOwner) {
-    await m.reply(config.messages.owner).catch(() => {});
-    return { handled: false, reason: 'need-owner' };
-  }
-  // Perintah bertanda `mods` boleh owner maupun moderator (mis. `.ban`). Owner
-  // selalu boleh; moderator tidak boleh memakai perintah bertanda `owner`.
-  if (plugin.mods && !isMods && !isOwner) {
-    await m.reply(config.messages.mods || config.messages.owner).catch(() => {});
-    return { handled: false, reason: 'need-mods' };
-  }
-  if (plugin.premium && !isPremium && !isMods) {
-    await m.reply(config.messages.premium).catch(() => {});
-    return { handled: false, reason: 'need-premium' };
-  }
-  if (plugin.admin && !isAdmin) {
-    await m.reply(config.messages.admin).catch(() => {});
-    return { handled: false, reason: 'need-admin' };
-  }
-  if (plugin.botAdmin && isGroup && !isBotAdmin) {
-    await m.reply(config.messages.botAdmin).catch(() => {});
-    return { handled: false, reason: 'need-bot-admin' };
-  }
-  if (plugin.group && !isGroup) {
-    await m.reply(config.messages.group).catch(() => {});
-    return { handled: false, reason: 'need-group' };
-  }
-  if (plugin.private && isGroup) {
-    await m.reply(config.messages.private).catch(() => {});
-    return { handled: false, reason: 'need-private' };
-  }
-  if (plugin.register && !ctx.user.registered && !isMods) {
-    await m.reply(config.messages.register).catch(() => {});
-    return { handled: false, reason: 'need-register' };
+  const pluginGate = evaluatePluginGates({
+    plugin,
+    isGroup,
+    isOwner,
+    isMods,
+    isPremium,
+    isAdmin,
+    isBotAdmin,
+    registered: ctx.user.registered,
+  });
+  if (!pluginGate.allowed) {
+    const message = pluginGate.messageKey === 'mods'
+      ? config.messages.mods || config.messages.owner
+      : config.messages[pluginGate.messageKey];
+    await m.reply(message).catch(() => {});
+    return { handled: false, reason: pluginGate.reason };
   }
 
   // Biaya limit: pengaturan owner (command/kategori) > bawaan plugin.
@@ -462,3 +455,4 @@ export async function dispatchCall(conn, calls, deps) {
 }
 
 export default { handleMessage, parseCommand, matchPlugin, dispatchGroupParticipants, dispatchGroupsUpdate, dispatchCall };
+
