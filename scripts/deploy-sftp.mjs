@@ -7,7 +7,9 @@
  *     node scripts/deploy-sftp.mjs inspect
  *
  *   SFTP_... node scripts/deploy-sftp.mjs push lib/session.js main.js
- *   SFTP_... node scripts/deploy-sftp.mjs pull sessions/creds.json
+ *   SFTP_... node scripts/deploy-sftp.mjs pull README.md
+ *
+ * sessions/, database/, dan .env dilarang push/pull lewat script ini.
  *
  * Mode:
  *   inspect  -> lihat isi folder panel + bandingkan hash file lokal vs remote
@@ -22,8 +24,9 @@ import { Client } from 'ssh2';
 const HOST = process.env.SFTP_HOST || '';
 const PORT = Number(process.env.SFTP_PORT || 22);
 const USER = process.env.SFTP_USER || '';
-const PASS = process.env.SFTP_PASS || 'XMmzl5m2to';
+const PASS = process.env.SFTP_PASS || '';
 const BASE = (process.env.SFTP_BASE || '/home/container').replace(/\/+$/, '');
+const HOST_KEY_SHA256 = (process.env.SFTP_HOST_KEY_SHA256 || '').toLowerCase().replace(/[^a-f0-9]/g, '');
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 
@@ -43,6 +46,15 @@ const TRACKED = [
 
 const sha256 = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');
 
+const SENSITIVE = /^(sessions|database)(\/|$)|(^|\/)\.env($|\.)/;
+function assertSafeRelative(rel) {
+  const normalized = String(rel || '').replace(/\\/g, '/').replace(/^\.\//, '');
+  if (!normalized || normalized.startsWith('/') || normalized.split('/').includes('..') || SENSITIVE.test(normalized)) {
+    throw new Error(`path ditolak demi keamanan: ${rel}`);
+  }
+  return normalized;
+}
+
 const connect = () =>
   new Promise((resolve, reject) => {
     const client = new Client();
@@ -56,11 +68,9 @@ const connect = () =>
         password: PASS,
         readyTimeout: 30000,
         algorithms: { serverHostKey: ['ssh-rsa', 'ssh-ed25519', 'ecdsa-sha2-nistp256', 'rsa-sha2-512', 'rsa-sha2-256'] },
-        // Panel memakai host key sendiri; kita terima tapi tampilkan sidik jarinya.
-        hostVerifier: (key) => {
-          console.log('host key fingerprint:', sha256(key).slice(0, 16));
-          return true;
-        },
+        // Fail closed: host key panel harus dipin lewat SFTP_HOST_KEY_SHA256
+        // (hex SHA-256 penuh dari host key, diperoleh lewat kanal tepercaya).
+        hostVerifier: (key) => sha256(key) === HOST_KEY_SHA256,
       });
   });
 
@@ -143,7 +153,8 @@ async function push(sftp, files) {
   let uploaded = 0;
   const failed = [];
 
-  for (const rel of files) {
+  for (const rawRel of files) {
+    const rel = assertSafeRelative(rawRel);
     const localPath = path.join(ROOT, rel);
     if (!fs.existsSync(localPath)) {
       failed.push(`${rel} (tidak ada di lokal)`);
@@ -190,7 +201,8 @@ async function push(sftp, files) {
 }
 
 async function pull(sftp, files) {
-  for (const rel of files) {
+  for (const rawRel of files) {
+    const rel = assertSafeRelative(rawRel);
     const target = path.join(ROOT, 'tmp', 'panel-pull', path.basename(rel));
     fs.mkdirSync(path.dirname(target), { recursive: true });
     try {
@@ -205,8 +217,8 @@ async function pull(sftp, files) {
 
 const [mode = 'inspect', ...files] = process.argv.slice(2);
 
-if (!HOST || !USER || !PASS) {
-  console.error('Kredensial belum lengkap. Set SFTP_HOST, SFTP_PORT, SFTP_USER, SFTP_PASS (dan opsional SFTP_BASE).');
+if (!HOST || !USER || !PASS || HOST_KEY_SHA256.length !== 64) {
+  console.error('Kredensial belum lengkap. Set SFTP_HOST, SFTP_PORT, SFTP_USER, SFTP_PASS, SFTP_HOST_KEY_SHA256 (opsional SFTP_BASE).');
   process.exit(1);
 }
 
@@ -220,3 +232,4 @@ try {
 } finally {
   client.end();
 }
+
