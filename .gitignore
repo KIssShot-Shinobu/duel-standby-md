@@ -14,3 +14,4 @@ backup-patch-*/
 
 # worktree directory
 .worktrees/
+.codegraph-rust/

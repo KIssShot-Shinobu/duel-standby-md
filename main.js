@@ -124,8 +124,6 @@ function statusPayload(extra = {}) {
     version: config.version,
     mode: config.bot.mode,
     connected: runtime.connected,
-    botNumber: runtime.botNumber,
-    pairingCode: runtime.pairingCode,
     uptime: Math.round((Date.now() - runtime.startedAt) / 1000),
     plugins: plugins.summary(),
     database: db.stats(),
@@ -378,3 +376,4 @@ if (config.flags.noConnect) {
 }
 
 export { db, plugins, runtime, statusPayload };
+

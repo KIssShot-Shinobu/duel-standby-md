@@ -8,15 +8,20 @@
  * yang ffmpeg-nya terbatas.
  */
 import { hasFfmpeg, hasYtDlp, ytDlpDownload, ytDlpInstallHint } from '../lib/media.js';
-import { formatBytes, shortClock } from '../lib/functions.js';
+import { assertAllowedUrl, formatBytes, shortClock } from '../lib/functions.js';
 
-const FB_URL_REGEX = /(?:https?:\/\/)?(?:www\.|m\.|web\.)?(?:facebook\.com|fb\.watch|fb\.com|mbasic\.facebook\.com)\/[^\s]+/i;
+const FB_HOSTS = ['facebook.com', '.facebook.com', 'fb.watch', 'fb.com'];
 
 const handler = async (m, { conn, text, config, usedPrefix, wait }) => {
   if (!text) return m.reply(`Contoh: ${usedPrefix}fb https://www.facebook.com/watch?v=xxxx`);
 
-  const url = text.trim().split(/\s+/)[0];
-  if (!FB_URL_REGEX.test(url)) return m.reply('Link itu bukan Facebook. Gunakan link facebook.com, fb.watch, atau fb.com');
+  const rawUrl = text.trim().split(/\s+/)[0];
+  let url;
+  try {
+    url = assertAllowedUrl(rawUrl.startsWith('http') ? rawUrl : `https://${rawUrl}`, FB_HOSTS).toString();
+  } catch {
+    return m.reply('Link itu bukan Facebook. Gunakan link facebook.com, fb.watch, atau fb.com');
+  }
 
   if (!hasYtDlp(config.ytdlp.path)) {
     return m.reply(ytDlpInstallHint(config));
