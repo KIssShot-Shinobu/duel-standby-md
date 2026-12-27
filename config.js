@@ -106,6 +106,7 @@ export const config = {
     intervalHours: envNumber('BACKUP_INTERVAL_HOURS', 6),
     telegramToken: env('TELEGRAM_BOT_TOKEN', ''),
     telegramChatId: env('TELEGRAM_CHAT_ID', ''),
+    encryptionKey: env('BACKUP_ENCRYPTION_KEY', ''),
   },
 
   media: {
@@ -321,7 +322,7 @@ export const config = {
 
   health: {
     port: Number(flags.port ?? envNumber('PORT', 0)) || 0,
-    host: '0.0.0.0',
+    host: env('HEALTH_HOST', '127.0.0.1'),
     statusFile: path.resolve(ROOT, 'tmp', 'status.json'),
   },
 
@@ -348,3 +349,4 @@ export const config = {
 };
 
 export default config;
+
