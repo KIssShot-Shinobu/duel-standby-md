@@ -21,7 +21,8 @@
     "check:quiz": "node scripts/yugioh-quiz-check.mjs",
     "check:nsfw": "node scripts/nsfw-api-check.mjs",
     "check:image": "node scripts/image-check.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "check:secrets": "node scripts/secret-scan.mjs"
   },
   "keywords": [
     "whatsapp-bot",
@@ -32,7 +33,6 @@
     "rtxzy"
   ],
   "dependencies": {
-    "@hapi/boom": "^10.0.1",
     "@whiskeysockets/baileys": "^6.7.24",
     "awesome-phonenumber": "^7.8.0",
     "file-type": "^19.0.0",
