@@ -137,32 +137,21 @@ const handler = async (m, { conn, plugins, config, db, usedPrefix, args, isOwner
   const uptime = runtime?.startedAt ? Date.now() - runtime.startedAt : process.uptime() * 1000;
   const limits = refreshLimit(db, db.user(m.sender), config);
   const daftar = categories.map(
-    ([tag]) => `│ • ${prefix}menu ${tag}${categoryState(db, tag).enabled || !isOwner ? '' : ' ⛔'}`,
+    ([tag]) => `• ${prefix}menu ${tag}${categoryState(db, tag).enabled || !isOwner ? '' : ' ⛔'}`,
   );
 
   const summary = [
-    `Hallo @${bareNumber(m.sender)}! 👋`,
-    'Saya adalah Bot Otomatis yang siap membantu Anda 24/7!',
+    `Halo @${bareNumber(m.sender)}! 👋`,
     '',
-    '「  I N F O  B O T  」',
-    ` •  Mode : ${mode}`,
-    ` •  Nama : ${config.bot.name}`,
-    ` •  Versi : ${config.version}`,
-    ` •  Limits : ${limits}`,
-    ` •  Uptime : ${shortClock(uptime)}`,
+    `*${config.bot.name}* v${config.version}`,
+    `Mode ${mode} · limit ${limits} · uptime ${shortClock(uptime)}`,
     '',
-    '',
-    'Berikut daftar menu yang tersedia:',
-    '╭─「 DAFTAR MENU 」',
-    `│ • ${prefix}menu all`,
+    '*DAFTAR MENU*',
+    `• ${prefix}menu all`,
     ...daftar,
-    '╰────',
     '',
-    `Ketik \`${prefix}menu <nama_menu>\` untuk melihat fiturnya.`,
+    `Ketik \`${prefix}menu <kategori>\` buat lihat isinya.`,
     `Contoh: ${prefix}menu tools`,
-    '',
-    '',
-    `Powered By ${config.bot.name}`,
   ].join('\n');
 
   return conn.sendMessage(m.chat, { text: summary, mentions: [m.sender] }, { quoted: m });

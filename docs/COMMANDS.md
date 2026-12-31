@@ -1,6 +1,6 @@
 # Daftar Command
 
-> Dibuat otomatis oleh `npm run commands -- --markdown` — 71 plugin, 199 command.
+> Dibuat otomatis oleh `npm run commands -- --markdown` — 73 plugin, 204 command.
 > Prefix default: `.` (lihat `PREFIX` di `.env`).
 
 ## ai
@@ -128,6 +128,12 @@
 | `.daily` | — | `rpg-daily.js` |
 | `.leaderboard`, `.top` | — | `rpg-leaderboard.js` |
 
+## sticker
+
+| Command | Keterangan syarat | File |
+|---|---|---|
+| `.sa`, `.stcaudio`, `.saudio`, `.stikeraudio` | 1 limit | `sticker-audio.js` |
+
 ## tools
 
 | Command | Keterangan syarat | File |
@@ -136,6 +142,7 @@
 | `.smeme`, `.stikermeme` | 1 limit | `sticker-smeme.js` |
 | `.calc`, `.kalkulator` | — | `tools-calc.js` |
 | `.qr`, `.qrcode` | — | `tools-qr.js` |
+| `.rvo (reply sekali lihat)` | 1 limit | `tools-readviewonce.js` |
 | `.togif`, `.tomp4`, `.topng`, `.tojpg` | 1 limit | `tools-sticker-convert.js` |
 | `.sticker`, `.stiker`, `.s` | 1 limit | `tools-sticker.js` |
 | `.toimg`, `.toimage` | 1 limit | `tools-toimg.js` |

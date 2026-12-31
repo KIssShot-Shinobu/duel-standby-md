@@ -92,7 +92,7 @@ function statusText(db, config, jid, subject) {
     return `⏳ *${name}* — menunggu persetujuan owner (${rental?.renterName || '?'}).`;
   }
   if (status === 'expired') {
-    return `⚠️ *${name}* — sewa sudah *kadaluarsa*. Fitur dikunci. Perpanjang: ${config.bot.prefix[0]}renew ${jid}`;
+    return `⚠️ *${name}* — sewa sudah *kedaluwarsa*. Fitur dikunci. Perpanjang: ${config.bot.prefix[0]}renew ${jid}`;
   }
   return `🔒 *${name}* — belum disewa. Sewa: ${config.bot.prefix[0]}rent ${jid}`;
 }

@@ -49,7 +49,7 @@ handler.onGroupParticipants = async (conn, update, { chat, groupMetadata, config
 function buildFooter(config, db) {
   const s = Rent.rentSettings(db || { data: {} }, config);
   const p = config?.bot?.prefix?.[0] || '.';
-  const price = s.pricePerMonth ? `Rp${s.pricePerMonth.toLocaleString('id-ID')} / bulan` : null;
+  const price = s.pricePerMonth ? `Rp${s.pricePerMonth.toLocaleString('id-ID')} / ${s.days} hari` : null;
 
   return [
     '─'.repeat(26),
@@ -57,9 +57,9 @@ function buildFooter(config, db) {
     `• Ketik ${p}menu untuk lihat semua fitur`,
     '',
     '🎫 *Penyewaan bot:*',
-    price ? `• Harga: ${price} per ${s.days} hari` : null,
+    price ? `• Harga: ${price}` : null,
     `• DM: ${p}rent <nama grup | link | id>`,
-    s.helpNumber ? `• Klik link: https://wa.me/${s.helpNumber}` : null,
+    s.helpNumber ? `• Bantuan: https://wa.me/${s.helpNumber}` : null,
     '',
     `👉 ${config?.bot?.name || 'Duel Standby'}`,
   ]

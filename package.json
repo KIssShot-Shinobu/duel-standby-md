@@ -33,7 +33,7 @@
   ],
   "dependencies": {
     "@hapi/boom": "^10.0.1",
-    "@whiskeysockets/baileys": "^6.7.24",
+    "@whiskeysockets/baileys": "^7.0.0-rc14",
     "awesome-phonenumber": "^7.8.0",
     "file-type": "^19.0.0",
     "node-cache": "^5.1.2",

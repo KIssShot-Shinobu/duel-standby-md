@@ -95,8 +95,10 @@ const handler = async (m, { conn, text, args, command, config, db, plugins, user
       ffmpeg: hasFfmpeg(),
       ytdlp: hasYtDlp(config.ytdlp.path),
       connected: runtime?.connected,
-    }, m) + '\n\n' +
-    `_Grup ini: welcome=${chatData.welcome ? 'on' : 'off'}, antilink=${chatData.antiLink ? 'on' : 'off'}, antispam=${chatData.antiSpam ? 'on' : 'off'}_`
+    }, m) +
+    (m.isGroup
+      ? '\n\n' + `_Grup ini: welcome=${chatData.welcome ? 'on' : 'off'}, antilink=${chatData.antiLink ? 'on' : 'off'}, antispam=${chatData.antiSpam ? 'on' : 'off'}_`
+      : '')
   );
 };
 

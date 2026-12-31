@@ -398,6 +398,10 @@ export async function handleMessage(conn, raw, deps) {
     const detail = config.flags.debug ? `\n\n\`\`\`${errorText(err)}\`\`\`` : '';
     await m.reply(`${config.messages.error}${detail}`).catch(() => {});
     return { handled: false, plugin: entry.name, error: errorText(err) };
+  } finally {
+    // Reaksi ⏳ dari _reaction-loader wajib dibersihkan, sukses maupun gagal.
+    if (m.__loadingTimer) clearTimeout(m.__loadingTimer);
+    if (m.__loadingReact) await m.react('').catch(() => {});
   }
 }
 

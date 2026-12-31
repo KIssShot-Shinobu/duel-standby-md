@@ -67,7 +67,8 @@ const replyTo = (body, quotedSender, chat = '123@g.us') => ({
   pushName: 'Owner',
 });
 
-const lastText = (sent) => sent.at(-1)?.content?.text || '';
+const lastText = (sent) =>
+  sent.findLast((item) => typeof item?.content?.text === 'string')?.content.text || '';
 const run = (conn, db, plugins, raw) => handleMessage(conn, raw, { plugins, db, config, logger: quiet });
 
 // ── Nomor ditulis langsung ────────────────────────────────────────────────

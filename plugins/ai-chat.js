@@ -17,6 +17,7 @@ import { userError } from '../lib/errors.js';
 import { cleanJid } from '../lib/functions.js';
 import { getOwnerMemory } from '../lib/owner-ai.js';
 import { getQuiz } from '../lib/quiz-instance.js';
+import { getTebak } from '../lib/tebak-quiz.js';
 
 const MAX_HISTORY = 12;
 
@@ -128,7 +129,7 @@ async function ownerAnswer(m, config, prompt) {
 async function chatAnswer(m, { chatData, db, config }, prompt) {
   const history = Array.isArray(chatData.aiHistory) ? chatData.aiHistory : [];
   const messages = [
-    { role: 'system', content: `Kamu asisten WhatsApp yang ramah, menjawab singkat dan jelas dalam bahasa Indonesia. Nama bot: ${config.bot.name}.` },
+    { role: 'system', content: `Kamu ${config.bot.name}, bot WhatsApp yang ngobrol santai dalam bahasa Indonesia. Jawab singkat dan langsung ke intinya, seperti balas chat teman: tanpa pembuka basa-basi, tanpa "tentu", tanpa daftar panjang kalau tidak perlu.` },
     ...history.slice(-MAX_HISTORY),
     { role: 'user', content: prompt },
   ];
@@ -221,13 +222,14 @@ handler.all = async (m, { conn, config, db, isOwner } = {}) => {
   if (db?.data?.settings?.aiReply === false) return;
   if (m.fromMe || !m.text) return;
 
-  // Saat game tebak kartu berjalan, pesan yang DIARAHKAN ke soal game (balas
-  // pesan soal / tag bot) jangan dijawab AI — hook game yang menanganinya (atau
-  // memang bukan jawaban). Pakai aturan YgoQuiz.isDirected yang SAMA dengan
-  // hook game, bukan sekadar "ada m.quoted", supaya balasan owner ke pesan bot
-  // NON-game tetap dijawab AI selama game aktif.
+  // Saat game tebak berjalan (kartu maupun bank soal), pesan yang DIARAHKAN ke
+  // soal game (balas pesan soal / tag bot) jangan dijawab AI — hook game yang
+  // menanganinya (atau memang bukan jawaban). Pakai aturan isDirected yang SAMA
+  // dengan hook game, bukan sekadar "ada m.quoted", supaya balasan owner ke
+  // pesan bot NON-game tetap dijawab AI selama game aktif.
   try {
     if (getQuiz()?.isDirected?.(m, conn)) return;
+    if (getTebak()?.isDirected?.(m, conn)) return;
   } catch {
     /* abaikan, lanjut ke jalur normal */
   }

@@ -195,7 +195,7 @@ const pickHandler = async (m, { conn, text, config, usedPrefix, command }) => {
   cleanCache();
 
   const cached = artCache.get(cardId);
-  if (!cached) return m.reply('Sesi memilih artwork sudah kadaluarsa. Silakan ketik .art lagi.');
+  if (!cached) return m.reply('Sesi pilih artwork sudah kedaluwarsa. Ketik .art lagi ya.');
 
   const { images } = cached;
   if (index >= images.length) return m.reply(`Artwork ke-${index + 1} tidak tersedia. Total: ${images.length}.`);
