@@ -1,6 +1,6 @@
 # 🜲 Duel Standby-MD
 
-Bot **WhatsApp Multi-Device** ditulis ulang dari nol (clean-room) dengan arsitektur plugin bergaya **RTXZY-MD**, memakai library resmi komunitas [**@whiskeysockets/baileys](https://github.com/WhiskeySockets/Baileys)** dan kode **100% bisa dibaca** (tanpa obfuscate, tanpa API key wajib).
+Bot **WhatsApp Multi-Device** ditulis ulang dari nol (clean-room) dengan arsitektur plugin bergaya **RTXZY-MD**, memakai library komunitas [**zapo-js](https://github.com/vinikjkkj/zapo)** dan kode **100% bisa dibaca** (tanpa obfuscate, tanpa API key wajib).
 
 > Proyek ini **bukan salinan** repo `BOTCAHX/RTXZY-MD`. Kontrak plugin kompatibel (`handler.command`, `handler.help`, `handler.tags`, `handler.limit`, `handler.owner`, `handler.admin`, `handler.before`, …) supaya plugin lama mudah diadaptasi — seluruh kodenya ditulis ulang bersih dan berlisensi MIT.
 
@@ -30,7 +30,7 @@ Bot **WhatsApp Multi-Device** ditulis ulang dari nol (clean-room) dengan arsitek
 
 | Kategori | Isi |
 |---|---|
-| **Koneksi** | Baileys multi-device, login pairing code atau QR, auto-reconnect dengan backoff |
+| **Koneksi** | Zapo (zapo-js) multi-device, login pairing code atau QR, auto-reconnect dengan backoff |
 | **Plugin engine** | Auto-load `plugins/*.js`, hot reload, index command (literal + regex), deteksi dobel |
 | **Permission** | Owner / mods / premium / admin grup / banned / mute / expired |
 | **Ekonomi** | Limit harian, exp & level, saldo, leaderboard, hadiah tiap pesan |
@@ -288,7 +288,7 @@ Kategori `nsfw` **disembunyikan dari menu default** dan **mati** (`enabled: fals
 
 ```
 index.js      supervisor + health server
-main.js       koneksi Baileys + pemuat plugin
+main.js       koneksi Zapo + pemuat plugin
 handler.js    dispatcher pesan (before hook → gating → plugin)
 config.js     konfigurasi (CLI > .env > default)
 lib/          api, argv, connection, database, env, functions, health,
@@ -359,7 +359,7 @@ npm run smoke   # boot tanpa WhatsApp + cek plugin & tool
 
 - [ ] Adapter database SQLite/PostgreSQL
 - [ ] Kategori `rpg` lebih lengkap (petualangan, marketplace)
-- [ ] Dukungan tombol/interactive message (Baileys)
+- [ ] Dukungan tombol/interactive message (Zapo)
 - [ ] Plugin `stalker`/`tools` berbasis API (opsional)
 
 ---
@@ -371,7 +371,7 @@ npm run smoke   # boot tanpa WhatsApp + cek plugin & tool
 **Asal usul:** proyek ini ditulis ulang dari nol (clean-room) dengan inspirasi arsitektur plugin dari ekosistem **`wabot-aq` / `RTXZY-MD`** (proyek komunitas), tetapi **bukan salinan** repo tersebut. Semua kode ditulis ulang bersih.
 
 Kredit library utama:
-- [Baileys](https://github.com/WhiskeySockets/Baileys) — WhatsApp Multi-Device
+- [Zapo (zapo-js)](https://github.com/vinikjkkj/zapo) — WhatsApp Multi-Device
 - [pino](https://getpino.io) — logger
 - [picocolors](https://github.com/alexeyraspopov/picocolors) — warna terminal
 - [yt-search](https://github.com/talmobi/yt-search) — pencarian YouTube
